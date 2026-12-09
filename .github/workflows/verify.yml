@@ -1,0 +1,43 @@
+name: verify
+# Runs on fork PRs: read-only token, no secrets. Merging happens in merge.yml (a separate workflow_run job).
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # Pinned community simulator (github.com/ianh/omsim). Built here from source; its bundled puzzle files are
+      # used at run time and never copied into this repository.
+      OMSIM_SHA: 7f2f44786915b75381c6ddb5e2b75c8775cb678e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Build omsim at the pinned commit
+        run: |
+          git clone --quiet https://github.com/ianh/omsim "$RUNNER_TEMP/omsim"
+          git -C "$RUNNER_TEMP/omsim" checkout --quiet "$OMSIM_SHA"
+          test "$(git -C "$RUNNER_TEMP/omsim" rev-parse HEAD)" = "$OMSIM_SHA"
+          make -C "$RUNNER_TEMP/omsim" omsim
+          mkdir "$RUNNER_TEMP/puzzles"
+          find "$RUNNER_TEMP/omsim/test/puzzle" -name '*.puzzle' -exec cp -n {} "$RUNNER_TEMP/puzzles/" \;
+      - name: Verify submission
+        run: |
+          python3 -I tools/verify.py --omsim "$RUNNER_TEMP/omsim/omsim" --puzzles "$RUNNER_TEMP/puzzles" \
+            --head-sha "${{ github.event.pull_request.head.sha }}" --out "$RUNNER_TEMP/result.json"
+      - name: Keep the result
+        if: always()
+        run: mkdir -p out && cp "$RUNNER_TEMP/result.json" out/result.json 2>/dev/null || echo '{"ok":false,"errors":["no result"],"items":[]}' > out/result.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: verify-result
+          path: out/result.json
+          retention-days: 7

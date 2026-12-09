@@ -1,0 +1,45 @@
+name: merge
+# Triggered when `verify` finishes. Runs the workflow file from main, never PR code: the only checkout is main,
+# and PR content is only ever read through the API or as the data artifact from verify.
+on:
+  workflow_run:
+    workflows: [verify]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: merge-submissions
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: verify-result
+          path: result
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Merge when verify passed
+        if: github.event.workflow_run.conclusion == 'success'
+        run: python3 -I tools/merge.py merge result/result.json
+      - name: Explain when verify failed
+        if: github.event.workflow_run.conclusion == 'failure'
+        run: python3 -I tools/merge.py comment result/result.json
