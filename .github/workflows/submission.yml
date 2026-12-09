@@ -57,35 +57,3 @@ jobs:
           path: out/result.json
           retention-days: 7
 
-  merge:
-    # Job 2: write token, but never runs omsim or anything from the PR. Treats job 1's artifact as untrusted.
-    needs: verify
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-      pull-requests: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      REPO: ${{ github.repository }}
-      PR_NUMBER: ${{ github.event.pull_request.number }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        continue-on-error: true
-        with:
-          name: verify-result
-          path: result
-      - name: Re-fetch the same files by SHA, re-check, merge or comment
-        run: |
-          [ -f result/result.json ] || { mkdir -p result; echo '{"ok":false,"errors":["verification did not finish"],"items":[]}' > result/result.json; }
-          if python3 -I -c 'import json,sys; sys.exit(0 if json.load(open("result/result.json")).get("ok") is True else 1)' 2>/dev/null \
-             && python3 -I tools/fetchpr.py --repo "$REPO" --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" \
-                  --out "$RUNNER_TEMP/data2" --result "$RUNNER_TEMP/fetch2.json"; then
-            DATA_DIR="$RUNNER_TEMP/data2" python3 -I tools/merge.py merge result/result.json
-          else
-            [ -f "$RUNNER_TEMP/fetch2.json" ] && cp "$RUNNER_TEMP/fetch2.json" result/result.json
-            python3 -I tools/merge.py comment result/result.json
-          fi
