@@ -54,8 +54,9 @@ def load_result(path: Path) -> dict:
 def find_pr(repo: str, head_sha: str) -> dict:
     if not re.fullmatch(r"[0-9a-f]{40}", head_sha):
         raise SystemExit("HEAD_SHA is not a commit sha")
-    prs = [p for p in api(f"repos/{repo}/commits/{head_sha}/pulls")
-           if p["state"] == "open" and p["base"]["ref"] == BASE_BRANCH and p["head"]["sha"] == head_sha]
+    # List open PRs instead of /commits/<sha>/pulls: the latter is unreliable for fork PRs.
+    pages = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/pulls?state=open&base={BASE_BRANCH}&per_page=100"))
+    prs = [p for page in pages for p in page if p["head"]["sha"] == head_sha]
     if len(prs) != 1:
         raise SystemExit(f"expected exactly one open PR at {head_sha[:8]}, found {len(prs)}")
     return prs[0]
