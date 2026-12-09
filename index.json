@@ -1,1 +1,29 @@
-{"records": [], "version": 1}
+{
+  "records": [
+    {
+      "ai_assisted": true,
+      "author": "Aa1k",
+      "layout_sha256": "293c77415567e9808a03221128b3948bebe1c8de13e722894f2e44b14ab78172",
+      "merge_commit": "ad2cc2ad527047e502b753bf2dc87268b4432326",
+      "merged_at": "2026-12-09T02:37:17Z",
+      "metrics": {
+        "area": 24,
+        "bounding_hex": 5,
+        "cost": 110,
+        "cycles": 104,
+        "height": 5,
+        "instructions": 21,
+        "overlap": 0,
+        "width_x2": 9
+      },
+      "notes": "First record through the open intake.",
+      "path": "submissions/P024/athanor-p024.solution",
+      "pr": 1,
+      "puzzle": "P024",
+      "sha256": "8d9d16820ce7564a77f5e317f65875df8e9fdb8e95bc9d94d4a341ef9bf9fd8c",
+      "submitted_by": "1Aa1k",
+      "tool": "Athanor solver (AI-found layout)"
+    }
+  ],
+  "version": 1
+}
