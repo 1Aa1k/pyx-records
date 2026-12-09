@@ -1,10 +1,6 @@
 name: submission
 on:
-  push:
-    branches: [main]
   pull_request_target:
-    types: [opened, synchronize, reopened]
-    branches: [main]
 jobs:
   verify:
     runs-on: ubuntu-24.04
