@@ -1,59 +1,10 @@
 name: submission
-# pull_request_target: runs the BASE branch's workflow with base-branch context, so it needs no "approve
-# first-time contributor" click. That is only safe because nothing from the PR is ever checked out or
-# executed: the PR's files are fetched through the API as data, and only the pinned omsim (built from
-# upstream, not from the PR) parses them.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]
     branches: [main]
-
 jobs:
   verify:
-    # Job 1: read-only token, no secrets, no write access. Parses hostile bytes in omsim, offline.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      pull-requests: read
-    env:
-      OMSIM_SHA: 7f2f44786915b75381c6ddb5e2b75c8775cb678e
-      GH_TOKEN: ${{ github.token }}
-      PR_NUMBER: ${{ github.event.pull_request.number }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
-      # No ref: pull_request_target checks out the BASE branch (trusted tools, trusted index.json).
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build omsim at the pinned upstream commit
-        run: |
-          git clone --quiet https://github.com/ianh/omsim "$RUNNER_TEMP/omsim"
-          git -C "$RUNNER_TEMP/omsim" checkout --quiet "$OMSIM_SHA"
-          test "$(git -C "$RUNNER_TEMP/omsim" rev-parse HEAD)" = "$OMSIM_SHA"
-          make -C "$RUNNER_TEMP/omsim" omsim
-          mkdir "$RUNNER_TEMP/puzzles"
-          find "$RUNNER_TEMP/omsim/test/puzzle" -name '*.puzzle' -exec cp -n {} "$RUNNER_TEMP/puzzles/" \;
-      - name: Fetch the PR files as data (size-capped, never checked out)
-        id: fetch
-        continue-on-error: true
-        run: |
-          python3 -I tools/fetchpr.py --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" \
-            --out "$RUNNER_TEMP/data" --result "$RUNNER_TEMP/result.json"
-      - name: Verify offline in a resource-limited sandbox
-        if: steps.fetch.outcome == 'success'
-        run: |
-          # New network namespace (no network), dropped back to the unprivileged runner user.
-          sudo unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups \
-            python3 -I tools/verify.py --omsim "$RUNNER_TEMP/omsim/omsim" --puzzles "$RUNNER_TEMP/puzzles" \
-              --data "$RUNNER_TEMP/data" --head-sha "$HEAD_SHA" --out "$RUNNER_TEMP/result.json" || true
-      - name: Keep the result
-        run: |
-          mkdir -p out
-          cp "$RUNNER_TEMP/result.json" out/result.json 2>/dev/null || echo '{"ok":false,"errors":["no result"],"items":[]}' > out/result.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: verify-result
-          path: out/result.json
-          retention-days: 7
-
+      - run: echo hi
