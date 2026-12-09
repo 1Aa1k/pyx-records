@@ -91,4 +91,7 @@ same files by commit SHA, recomputes the hashes and requires them to match, re-c
 duplicates, squash-merges pinned to the verified head commit, then writes `index.json`. There are no secrets
 in this repository.
 
+Since 2 December 2026 GitHub blocks `pull_request_target` in public repositories unless an Actions event policy
+allows it; this repository has one scoped to `submission.yml` only.
+
 Machine-readable instructions: [AGENTS.md](AGENTS.md).
