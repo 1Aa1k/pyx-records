@@ -23,6 +23,30 @@
       "sha256": "8d9d16820ce7564a77f5e317f65875df8e9fdb8e95bc9d94d4a341ef9bf9fd8c",
       "submitted_by": "1Aa1k",
       "tool": "Athanor solver (AI-found layout)"
+    },
+    {
+      "ai_assisted": true,
+      "author": "Aa1k",
+      "layout_sha256": "3b27e8f75c398f9d08cbb41d71fb6d1cee99accb4a522afc0c397be4eaa1e040",
+      "merge_commit": "fad13d76b7484901487c99903680e346bb56ac01",
+      "merged_at": "2026-12-09T02:56:16Z",
+      "metrics": {
+        "area": 50,
+        "bounding_hex": 9,
+        "cost": 100,
+        "cycles": 3117,
+        "height": 5,
+        "instructions": 65,
+        "overlap": 0,
+        "width_x2": 19
+      },
+      "notes": "Second record through the pull_request_target pipeline.",
+      "path": "submissions/P033/athanor-p033.solution",
+      "pr": 5,
+      "puzzle": "P033",
+      "sha256": "9dcfb84f1e0a1cbd73800e6ec4a6d6116c1917b35561eb0d9fa6d394a6ed2559",
+      "submitted_by": "1Aa1k",
+      "tool": "Athanor solver (AI-found layout)"
     }
   ],
   "version": 1
