@@ -12,13 +12,14 @@
    - JSON: `{"author": "<handle>", "ai_assisted": true, "tool": "<solver/model>", "notes": "<optional>"}`.
      `author`: `[A-Za-z0-9][A-Za-z0-9_.-]{0,38}`. `tool` <= 100 chars, `notes` <= 1000 chars. No other keys.
 3. Open a PR to `main` that only adds files under `submissions/` (<= 10 submissions, <= 20 files).
-4. Poll the PR. `verify` pass -> `merge` workflow merges it and comments. Failure -> a comment lists the reasons;
-   push a fix to the same branch (checks re-run on every push).
+4. Poll the PR. No human approval is needed (the `submission` workflow runs on `pull_request_target`). Pass ->
+   it merges the PR and comments. Failure -> a comment lists the reasons; push a fix to the same branch
+   (checks re-run on every push).
 
 ## Rules
 - Only submit solutions you made, or whose author allowed publication. Do not copy from other leaderboards.
 - Label honestly: `ai_assisted` true if an AI system found or improved the machine.
-- Simulator: omsim (github.com/ianh/omsim) pinned in `.github/workflows/verify.yml`. The score in your file is ignored;
+- Simulator: omsim (github.com/ianh/omsim) pinned in `.github/workflows/submission.yml`. The score in your file is ignored;
   metrics are re-simulated. Overlap > 0 is rejected. Duplicate `layout_sha256` is rejected.
 - Supported puzzles: those with a puzzle file in omsim's public test set at the pinned commit.
 

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Merge a verified submission PR and record it. Runs in the `workflow_run` workflow, on the default branch.
+"""Merge a verified submission PR and record it. Second job of the pull_request_target workflow (base branch code).
 
-This script is trusted code from main. It never checks out, imports or executes anything from the PR. It
-reads the verify result (an artifact: data only), re-checks everything against the GitHub API, merges the
-PR pinned to the verified head commit, then appends the result to index.json on main.
+Trusted code from main. It never checks out, imports or executes anything from the PR, and never runs omsim.
+The verify artifact is untrusted (omsim parsed hostile bytes): it is schema-checked, and its hashes must equal
+those recomputed from a fresh by-SHA download of the PR files. Then the PR is squash-merged pinned to the
+verified head commit and the result appended to index.json on main.
 
-  merge.py merge   <result.json>   verify succeeded: validate, merge, record
+  merge.py merge   <result.json>   verify passed: re-check, merge, record
   merge.py comment <result.json>   verify failed: post the reasons on the PR (sanitised)
 
-Env: GH_TOKEN, REPO (owner/name), HEAD_SHA (the PR head commit the verify run tested).
+Env: GH_TOKEN, REPO (owner/name), HEAD_SHA, PR_NUMBER, DATA_DIR (merge mode: the re-fetched PR files).
 """
 from __future__ import annotations
 
@@ -51,54 +52,39 @@ def load_result(path: Path) -> dict:
     return obj
 
 
-def find_pr(repo: str, head_sha: str) -> dict:
-    if not re.fullmatch(r"[0-9a-f]{40}", head_sha):
-        raise SystemExit("HEAD_SHA is not a commit sha")
-    # List open PRs instead of /commits/<sha>/pulls: the latter is unreliable for fork PRs.
-    pages = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/pulls?state=open&base={BASE_BRANCH}&per_page=100"))
-    prs = [p for page in pages for p in page if p["head"]["sha"] == head_sha]
-    if len(prs) != 1:
-        raise SystemExit(f"expected exactly one open PR at {head_sha[:8]}, found {len(prs)}")
-    return prs[0]
+def load_manifest(data: Path) -> dict:
+    m = json.loads((data / "manifest.json").read_text())
+    if not isinstance(m, dict) or type(m.get("number")) is not int or not isinstance(m.get("files"), list) \
+            or not isinstance(m.get("user"), str) or not re.fullmatch(r"[A-Za-z0-9-]{1,39}", m["user"]):
+        raise pc.Rejected("fetched manifest has the wrong shape")
+    return m
 
 
-def pr_files(repo: str, number: int) -> list[dict]:
-    files = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/pulls/{number}/files?per_page=100"))
-    return [f for page in files for f in page]
-
-
-def check_files(files: list[dict]) -> set[str]:
-    """The PR may only ADD submissions/<puzzle>/<name>.solution|.json. Returns the .solution paths."""
-    if not files or len(files) > pc.MAX_FILES_PER_PR:
-        raise pc.Rejected("wrong number of files")
-    sols, jsons = set(), set()
-    for f in files:
-        if f["status"] != "added":
-            raise pc.Rejected(f"only added files are allowed: {f['filename'][:80]}")
-        _, _, ext = pc.split_path(f["filename"])
-        (sols if ext == "solution" else jsons).add(f["filename"].rsplit(".", 1)[0])
-    if sols != jsons:
-        raise pc.Rejected("every .solution needs a sibling .json and the other way round")
-    return {s + ".solution" for s in sols}
-
-
-def do_merge(repo: str, result_path: Path, head_sha: str) -> None:
+def do_merge(repo: str, result_path: Path, data: Path, head_sha: str) -> None:
+    """data = the PR files fetched AGAIN by this job (fetchpr.py). The verify artifact is untrusted: it only
+    supplies metrics, and every hash in it must equal what we recompute from our own download."""
     result = load_result(result_path)
     if not result["ok"] or result.get("head_sha") != head_sha:
-        raise SystemExit("verify result is not a pass for this head commit")
+        raise pc.Rejected("verify result is not a pass for this head commit")
+    m = load_manifest(data)
+    if m["head_sha"] != head_sha:
+        raise pc.Rejected("fetched data is for a different commit")
+    number = m["number"]
+    if len(result["items"]) > pc.MAX_FILES_PER_PR:
+        raise pc.Rejected("verify result has too many items")
     items = [pc.check_item(i) for i in result["items"]]
-    pr = find_pr(repo, head_sha)
-    number = pr["number"]
-    sols = check_files(pr_files(repo, number))
-    if {i["path"] for i in items} != sols or len(items) != len(sols):
-        raise SystemExit("verify result does not cover exactly the files in the PR")
+    sols = {f for f in m["files"] if f.endswith(".solution")}
+    if {i["path"] for i in items} != sols or len(items) != len(sols) or len(m["files"]) != 2 * len(sols):
+        raise pc.Rejected("verify result does not cover exactly the files in the PR")
+    for it in items:
+        raw = (data / it["path"]).read_bytes()
+        if pc.sha256_hex(raw) != it["sha256"] or layout_sha256(raw) != it["layout_sha256"]:
+            raise pc.Rejected(f"verified file differs from the PR file: {it['path'][:80]}")
+        pc.parse_meta((data / it["path"].replace(".solution", ".json")).read_bytes())
     idx = pc.load_index(INDEX.read_bytes() if INDEX.exists() else None)
-    known = pc.index_layouts(idx)
     layouts = [i["layout_sha256"] for i in items]
-    if len(set(layouts)) != len(layouts) or known & set(layouts):
-        gh("pr", "comment", str(number), "--repo", repo, "--body",
-           "Not merged: this exact machine layout was recorded by another submission that merged first.")
-        raise SystemExit("duplicate layout at merge time")
+    if len(set(layouts)) != len(layouts) or pc.index_layouts(idx) & set(layouts):
+        raise pc.Rejected("duplicate: this exact machine layout is already recorded")
     gh("pr", "merge", str(number), "--repo", repo, "--squash", "--match-head-commit", head_sha,
        "--subject", f"Add {len(items)} submission(s) (PR #{number})", "--body", "")
     merged = api(f"repos/{repo}/pulls/{number}")
@@ -106,13 +92,14 @@ def do_merge(repo: str, result_path: Path, head_sha: str) -> None:
         raise SystemExit("PR did not merge")
     subprocess.run(["git", "fetch", "origin", BASE_BRANCH], check=True)
     subprocess.run(["git", "reset", "--hard", f"origin/{BASE_BRANCH}"], check=True)
-    # Recompute the hashes from the merged bytes; only the metrics come from the sandboxed verify run.
     idx = pc.load_index(INDEX.read_bytes() if INDEX.exists() else None)
     for it in items:
-        data = Path(it["path"]).read_bytes()
-        if pc.sha256_hex(data) != it["sha256"] or layout_sha256(data) != it["layout_sha256"]:
+        landed = Path(it["path"]).read_bytes()  # the squash commit's bytes must equal what we verified
+        if pc.sha256_hex(landed) != it["sha256"]:
             raise SystemExit(f"merged file differs from the verified one: {it['path']}")
-        idx["records"].append({**it, "pr": number, "submitted_by": pr["user"]["login"],
+        # Metadata fields come from our own re-download, not from the artifact.
+        meta = pc.parse_meta((data / it["path"].replace(".solution", ".json")).read_bytes())
+        idx["records"].append({**it, **meta, "pr": number, "submitted_by": m["user"],
                                "merge_commit": merged["merge_commit_sha"], "merged_at": merged["merged_at"]})
     INDEX.write_text(json.dumps(idx, indent=2, sort_keys=True) + "\n")
     push_index(number)
@@ -132,8 +119,7 @@ def push_index(number: int) -> None:
     raise SystemExit("could not push index.json")
 
 
-def do_comment(repo: str, result_path: Path, head_sha: str) -> None:
-    pr = find_pr(repo, head_sha)
+def do_comment(repo: str, result_path: Path, number: int) -> None:
     try:
         errors = load_result(result_path).get("errors", [])
     except (pc.Rejected, OSError):
@@ -141,16 +127,26 @@ def do_comment(repo: str, result_path: Path, head_sha: str) -> None:
     lines = [SAFE_TEXT.sub("?", str(e))[:240] for e in errors[:10]] if isinstance(errors, list) else []
     body = "Not merged. Verification failed:\n\n" + "\n".join(f"- {line}" for line in lines or ["unknown reason"]) + \
            "\n\nFix the files and push to this branch; the check re-runs on every push."
-    gh("pr", "comment", str(pr["number"]), "--repo", repo, "--body", body)
+    gh("pr", "comment", str(number), "--repo", repo, "--body", body)
 
 
 def main() -> int:
     mode, result = sys.argv[1], Path(sys.argv[2])
-    repo, head = os.environ["REPO"], os.environ["HEAD_SHA"]
+    repo, head, number = os.environ["REPO"], os.environ["HEAD_SHA"], int(os.environ["PR_NUMBER"])
+    if not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise SystemExit("HEAD_SHA is not a commit sha")
     try:
-        {"merge": do_merge, "comment": do_comment}[mode](repo, result, head)
-    except pc.Rejected as e:
+        if mode == "merge":
+            do_merge(repo, result, Path(os.environ["DATA_DIR"]), head)
+        else:
+            do_comment(repo, result, number)
+    except (pc.Rejected, ValueError, KeyError, OSError) as e:
         print(f"rejected: {e}")
+        try:
+            gh("pr", "comment", str(number), "--repo", repo, "--body",
+               "Not merged: " + SAFE_TEXT.sub("?", str(e))[:240] + "\n\nPush a fix to re-run the check.", check=False)
+        except OSError:
+            pass
         return 1
     return 0
 

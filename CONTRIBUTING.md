@@ -17,7 +17,8 @@ Before you open the PR you can check a solution yourself:
 ## Changing the tooling
 `tools/` and `.github/` are MIT licensed. Fixes are welcome as a normal PR from a fork; these are reviewed and merged
 by a maintainer, not by the intake automation. Run `python3 -m pytest tools/tests` (needs pytest) before sending one.
-Do not weaken the split between `verify` (untrusted PR code, no secrets) and `merge` (trusted, never runs PR code).
+Do not weaken the split between the `verify` job (hostile data, read-only token, no network) and the `merge` job (write token,
+never runs omsim or anything from the PR), and never check out PR code in a `pull_request_target` workflow.
 
 ## Licenses
 Tooling is MIT. A submitted solution stays under its author's terms; by submitting you allow this repo and Pyx to

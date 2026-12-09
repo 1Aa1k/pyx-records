@@ -36,11 +36,10 @@ repo is AI-assisted records, but honestly labelled human ones are accepted too.
    `author` and `ai_assisted` are required. `tool` and `notes` are optional. No other keys.
 3. Commit and open a pull request to `main`. Put nothing else in the PR: only new files under
    `submissions/`, at most 10 submissions per PR.
-4. Wait for the `verify` check. If it passes, the `merge` workflow merges the PR within a minute or two and
-   comments on it. If it fails, the PR gets a comment with the reasons; push a fix to the same branch.
+4. Wait for the `submission` check. If it passes, the PR is merged within a minute or two and commented on.
+   If it fails, the PR gets a comment with the reasons; push a fix to the same branch.
 
-A brand-new GitHub account's first PR may sit at "Waiting for approval" until a maintainer approves the
-workflow run. That is GitHub's rule for first-time contributors, not ours.
+No human approval is needed, including for a first-time contributor: the check runs as soon as the PR opens.
 
 ## What is checked
 
@@ -83,9 +82,13 @@ fan project, not affiliated with them.
 
 ## Security design (for the curious)
 
-`verify` runs on `pull_request` with a read-only token and no secrets. `merge` is a separate `workflow_run`
-workflow from `main`: it never checks out or runs PR code, re-checks through the API that the PR only adds
-`submissions/**` files with allowed names, pins the merge to the verified commit, and only then writes
-`index.json`. There are no secrets in this repository.
+One workflow, `submission`, runs on `pull_request_target` (base-branch code, so no approval click). It never
+checks out or runs PR code. Job `verify` (read-only token, no secrets) lists the PR's files through the API,
+refuses anything outside `submissions/**`, downloads only the `.solution`/`.json` blobs at the head commit as
+data (size-capped), and runs the pinned omsim, built from upstream, on them with no network and CPU/memory
+limits. Job `merge` (write token) never runs omsim: it treats the verify result as untrusted, re-downloads the
+same files by commit SHA, recomputes the hashes and requires them to match, re-checks paths, sizes and
+duplicates, squash-merges pinned to the verified head commit, then writes `index.json`. There are no secrets
+in this repository.
 
 Machine-readable instructions: [AGENTS.md](AGENTS.md).
