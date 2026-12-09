@@ -8,8 +8,6 @@ on:
     types: [opened, synchronize, reopened]
     branches: [main]
 
-permissions: {}
-
 jobs:
   verify:
     # Job 1: read-only token, no secrets, no write access. Parses hostile bytes in omsim, offline.
@@ -68,9 +66,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    concurrency:
-      group: merge-submissions
-      cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
