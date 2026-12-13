@@ -3,6 +3,7 @@
     {
       "ai_assisted": true,
       "author": "Aa1k",
+      "entry_hash": "4a944f62cdd37838fc84f00866b9ac0ba8b457414c7020b2a28e6bce07a39a28",
       "layout_sha256": "293c77415567e9808a03221128b3948bebe1c8de13e722894f2e44b14ab78172",
       "merge_commit": "ad2cc2ad527047e502b753bf2dc87268b4432326",
       "merged_at": "2026-12-09T02:37:17Z",
@@ -19,6 +20,7 @@
       "notes": "First record through the open intake.",
       "path": "submissions/P024/athanor-p024.solution",
       "pr": 1,
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
       "puzzle": "P024",
       "sha256": "8d9d16820ce7564a77f5e317f65875df8e9fdb8e95bc9d94d4a341ef9bf9fd8c",
       "submitted_by": "1Aa1k",
@@ -27,6 +29,7 @@
     {
       "ai_assisted": true,
       "author": "Aa1k",
+      "entry_hash": "a7822408ccbf78c669f44819bbefbb853f0748c240595bc11d6f139db1b4e6c3",
       "layout_sha256": "3b27e8f75c398f9d08cbb41d71fb6d1cee99accb4a522afc0c397be4eaa1e040",
       "merge_commit": "fad13d76b7484901487c99903680e346bb56ac01",
       "merged_at": "2026-12-09T02:56:16Z",
@@ -43,6 +46,7 @@
       "notes": "Second record through the pull_request_target pipeline.",
       "path": "submissions/P033/athanor-p033.solution",
       "pr": 5,
+      "prev_hash": "4a944f62cdd37838fc84f00866b9ac0ba8b457414c7020b2a28e6bce07a39a28",
       "puzzle": "P033",
       "sha256": "9dcfb84f1e0a1cbd73800e6ec4a6d6116c1917b35561eb0d9fa6d394a6ed2559",
       "submitted_by": "1Aa1k",
